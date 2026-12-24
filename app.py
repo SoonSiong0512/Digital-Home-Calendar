@@ -3,11 +3,14 @@ Home Calendar - a small server for a wall-mounted family calendar.
 
 - Serves the web page in ./static
 - Reads your Google / Outlook / Apple calendars through their iCal (.ics) links
-- Stores events and chores you add on the screen in ./data (plain JSON files)
+- Stores events, chores, messages, calendars and weather areas you add on the screen
+  in ./data (plain JSON files)
 
 Run:  python3 app.py     then open http://localhost:8080
 """
 import json
+import math
+import re
 import threading
 import time
 import uuid
@@ -26,6 +29,12 @@ DATA.mkdir(exist_ok=True)
 CONFIG_FILE = BASE / "config.json"
 EVENTS_FILE = DATA / "events.json"
 CHORES_FILE = DATA / "chores.json"
+MESSAGES_FILE = DATA / "messages.json"
+MAX_MESSAGES = 50
+CALENDARS_FILE = DATA / "calendars.json"  # holds private iCal links, never sent to the page
+WEATHER_FILE = DATA / "weather.json"
+SETTINGS_FILE = DATA / "settings.json"  # choices made on the screen, such as the colour
+MAX_WEATHER_AREAS = 6
 
 app = Flask(__name__, static_folder=None)
 lock = threading.Lock()
@@ -61,23 +70,56 @@ def today_local():
     return datetime.now(tz()).date()
 
 
-def fetch_feed(url, refresh_minutes):
+def download_feed(url):
+    """Download and parse an .ics feed. Raises if it isn't a readable calendar."""
+    if url.startswith(("http://", "https://", "webcal://")):
+        r = requests.get(url.replace("webcal://", "https://", 1), timeout=15)
+        r.raise_for_status()
+        raw = r.content
+    else:  # local file path from config.json, handy for testing
+        raw = (BASE / url).read_bytes()
+    cal = icalendar.Calendar.from_ical(raw)
+    if cal.name != "VCALENDAR":
+        raise ValueError("not an iCal calendar")
+    return cal
+
+
+def error_summary(e):
+    """Describe an error without the link in it: iCal links are private."""
+    response = getattr(e, "response", None)
+    return f"HTTP {response.status_code}" if response is not None else type(e).__name__
+
+
+def feed_color(feed, cfg):
+    """The colour picked on the screen, or the member's colour for calendars in config.json."""
+    if feed.get("color"):
+        return feed["color"]
+    members = cfg.get("members", [])
+    match = next((m for m in members if m["name"] == feed.get("member")), members[0] if members else {})
+    return match.get("color", "#2F6F5E")
+
+
+def valid_color(value):
+    return isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) is not None
+
+
+def all_feeds():
+    """Calendars from config.json plus the ones added on the screen."""
+    feeds = [{**f, "id": None} for f in load_config().get("calendars", []) if f.get("url", "").strip()]
+    return feeds + read_json(CALENDARS_FILE, [])
+
+
+def fetch_feed(url, refresh_minutes, name="Calendar"):
     """Download an .ics feed, cached so we don't hit Google every page refresh."""
     cached = feed_cache.get(url)
     if cached and time.time() - cached[0] < refresh_minutes * 60:
         return cached[1]
     try:
-        if url.startswith(("http://", "https://", "webcal://")):
-            r = requests.get(url.replace("webcal://", "https://"), timeout=15)
-            r.raise_for_status()
-            raw = r.content
-        else:  # local file path, handy for testing
-            raw = (BASE / url).read_bytes()
-        cal = icalendar.Calendar.from_ical(raw)
+        cal = download_feed(url)
         feed_cache[url] = (time.time(), cal)
         return cal
     except Exception as e:  # keep showing the last good copy if the internet drops
-        app.logger.warning("Calendar feed failed (%s): %s", url[:60], e)
+        app.logger.warning("Calendar feed failed (%s): %s", name, error_summary(e))
         return cached[1] if cached else None
 
 
@@ -95,14 +137,20 @@ def feed_events(start, end):
     local_tz = tz()
     refresh = cfg.get("refresh_minutes", 10)
     out = []
-    for feed in cfg.get("calendars", []):
-        url = feed.get("url", "").strip()
-        if not url:
-            continue
-        cal = fetch_feed(url, refresh)
+    with lock:
+        feeds = all_feeds()
+    for feed in feeds:
+        url = feed["url"].strip()
+        name = feed.get("name", "Calendar")
+        cal = fetch_feed(url, refresh, name)
         if cal is None:
             continue
-        for ev in recurring_ical_events.of(cal).between(start, end):
+        try:
+            found = recurring_ical_events.of(cal).between(start, end)
+        except Exception as e:  # one odd calendar shouldn't hide the others
+            app.logger.warning("Calendar could not be read (%s): %s", name, error_summary(e))
+            continue
+        for ev in found:
             s, all_day = to_iso(ev.decoded("DTSTART"), local_tz)
             if ev.get("DTEND"):
                 e, _ = to_iso(ev.decoded("DTEND"), local_tz)
@@ -118,7 +166,8 @@ def feed_events(start, end):
                 "end": e,
                 "all_day": all_day,
                 "member": feed.get("member", ""),
-                "source": feed.get("name", "Calendar"),
+                "color": feed_color(feed, cfg),
+                "source": name,
                 "editable": False,
             })
     return out
@@ -141,8 +190,9 @@ def static_files(name):
 @app.get("/api/version")
 def api_version():
     """Changes whenever you save a file in static/ or config.json,
-    so the screen can reload itself after an edit in VS Code."""
-    files = [CONFIG_FILE, *(BASE / "static").rglob("*")]
+    so the screen can reload itself after an edit in VS Code. Also changes when
+    calendars or weather areas are edited, so the wall screen follows a phone."""
+    files = [CONFIG_FILE, CALENDARS_FILE, WEATHER_FILE, SETTINGS_FILE, *(BASE / "static").rglob("*")]
     newest = max(f.stat().st_mtime for f in files if f.is_file())
     return jsonify({"version": str(newest)})
 
@@ -151,7 +201,135 @@ def api_version():
 def api_config():
     cfg = load_config()
     cfg.pop("calendars", None)  # keep private iCal links off the page
+    with lock:
+        cfg["color"] = read_json(SETTINGS_FILE, {}).get("color")  # None = the design's own colours
     return jsonify(cfg)
+
+
+def bad_request(message, status=400):
+    return jsonify({"error": message}), status
+
+
+@app.put("/api/color")
+def set_color():
+    color = request.get_json().get("color")
+    if color is not None and not valid_color(color):
+        return bad_request("Choose a colour.")
+    with lock:
+        write_json(SETTINGS_FILE, {**read_json(SETTINGS_FILE, {}), "color": color})
+    return "", 204
+
+
+@app.get("/api/calendars")
+def get_calendars():
+    cfg = load_config()
+    with lock:
+        feeds = all_feeds()
+    return jsonify([{"id": f["id"], "name": f.get("name", "Calendar"), "color": feed_color(f, cfg),
+                     "editable": f["id"] is not None} for f in feeds])  # the link stays on the server
+
+
+@app.post("/api/calendars")
+def add_calendar():
+    body = request.get_json()
+    name = str(body.get("name") or "").strip()[:80]
+    url = str(body.get("url") or "").strip()
+    color = body.get("color")
+    if not name or not url:
+        return bad_request("Enter a name and a link.")
+    if not url.lower().startswith(("http://", "https://", "webcal://")):
+        return bad_request("The link must start with https:// or webcal://")
+    if not valid_color(color):
+        return bad_request("Choose a colour.")
+    try:
+        cal = download_feed(url)
+        recurring_ical_events.of(cal).between(today_local(), today_local() + timedelta(days=42))
+    except requests.HTTPError as e:
+        return bad_request(f"The calendar service refused this link (error {e.response.status_code}). "
+                           "In Google Calendar, copy the Secret address in iCal format.")
+    except requests.RequestException:
+        return bad_request("Couldn't reach that link. Check it and the internet connection.")
+    except Exception:
+        return bad_request("That link isn't an iCal calendar. "
+                           "In Google Calendar, copy the Secret address in iCal format.")
+    feed = {"id": uuid.uuid4().hex, "name": name, "color": color, "url": url}
+    with lock:
+        if any(f["url"].strip() == url for f in all_feeds()):
+            return bad_request("This calendar has already been added.", 409)
+        write_json(CALENDARS_FILE, read_json(CALENDARS_FILE, []) + [feed])
+    feed_cache[url] = (time.time(), cal)
+    return jsonify({"id": feed["id"], "name": name, "color": color, "editable": True}), 201
+
+
+@app.patch("/api/calendars/<cal_id>")
+def recolor_calendar(cal_id):
+    color = request.get_json().get("color")
+    if not valid_color(color):
+        return bad_request("Choose a colour.")
+    with lock:
+        feeds = read_json(CALENDARS_FILE, [])
+        feed = next((f for f in feeds if f["id"] == cal_id), None)
+        if feed is None:
+            abort(404)
+        feed["color"] = color
+        write_json(CALENDARS_FILE, feeds)
+    return "", 204
+
+
+@app.delete("/api/calendars/<cal_id>")
+def delete_calendar(cal_id):
+    with lock:
+        feeds = read_json(CALENDARS_FILE, [])
+        gone = next((f for f in feeds if f["id"] == cal_id), None)
+        if gone is None:
+            abort(404)
+        write_json(CALENDARS_FILE, [f for f in feeds if f["id"] != cal_id])
+    feed_cache.pop(gone["url"], None)
+    return "", 204
+
+
+def weather_areas():
+    """Areas chosen on the screen, or the one in config.json until someone edits the list."""
+    default = load_config().get("weather")
+    return read_json(WEATHER_FILE, [{"id": "default", **default}] if default else [])
+
+
+@app.get("/api/weather-areas")
+def get_weather_areas():
+    with lock:
+        return jsonify(weather_areas())
+
+
+@app.post("/api/weather-areas")
+def add_weather_area():
+    body = request.get_json()
+    place = str(body.get("place") or "").strip()[:80]
+    try:
+        lat, lon = float(body["latitude"]), float(body["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return bad_request("Choose a place from the search results.")
+    if not place or not (math.isfinite(lat) and math.isfinite(lon) and abs(lat) <= 90 and abs(lon) <= 180):
+        return bad_request("Choose a place from the search results.")
+    with lock:
+        areas = weather_areas()
+        if len(areas) >= MAX_WEATHER_AREAS:
+            return bad_request(f"You can show up to {MAX_WEATHER_AREAS} areas. Remove one first.")
+        if any(abs(a["latitude"] - lat) < 0.01 and abs(a["longitude"] - lon) < 0.01 for a in areas):
+            return bad_request("This area is already on the list.", 409)
+        areas.append({"id": uuid.uuid4().hex, "place": place, "latitude": lat, "longitude": lon})
+        write_json(WEATHER_FILE, areas)
+    return jsonify(areas), 201
+
+
+@app.delete("/api/weather-areas/<area_id>")
+def delete_weather_area(area_id):
+    with lock:
+        areas = weather_areas()
+        kept = [a for a in areas if a["id"] != area_id]
+        if len(kept) == len(areas):
+            abort(404)
+        write_json(WEATHER_FILE, kept)
+    return jsonify(kept)
 
 
 @app.get("/api/events")
@@ -263,6 +441,36 @@ def delete_chore(chore_id):
     with lock:
         chores = read_json(CHORES_FILE, [])
         write_json(CHORES_FILE, [c for c in chores if c["id"] != chore_id])
+    return "", 204
+
+
+@app.get("/api/messages")
+def get_messages():
+    with lock:
+        return jsonify(read_json(MESSAGES_FILE, []))
+
+
+@app.post("/api/messages")
+def add_message():
+    body = request.get_json()
+    text = str(body.get("text") or "").strip()[:300]
+    if not text:
+        return bad_request("Write a message first.")
+    message = {"id": uuid.uuid4().hex, "text": text, "from": str(body.get("from") or "").strip()[:80],
+               "created": datetime.now(tz()).isoformat(timespec="seconds")}
+    with lock:
+        messages = read_json(MESSAGES_FILE, [])
+        if len(messages) >= MAX_MESSAGES:
+            return bad_request("The board is full. Delete an old message first.")
+        write_json(MESSAGES_FILE, [message] + messages)  # newest first
+    return jsonify(message), 201
+
+
+@app.delete("/api/messages/<message_id>")
+def delete_message(message_id):
+    with lock:
+        messages = read_json(MESSAGES_FILE, [])
+        write_json(MESSAGES_FILE, [m for m in messages if m["id"] != message_id])
     return "", 204
 
 

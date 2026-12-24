@@ -1,8 +1,8 @@
 # Home Calendar
 
 A wall calendar for the family. It shows a big clock, the weather, the week or month,
-your Google calendars, and a chore list. Anyone can tap a day to add an event or
-tick off a chore on a touchscreen.
+your Google calendars, a chore list, and a message board. Anyone can tap a day to add an event,
+tick off a chore or leave a message on a touchscreen.
 
 ```
 home-calendar/
@@ -13,7 +13,7 @@ home-calendar/
 │   ├── index.html      page layout
 │   ├── style.css       colours, fonts, sizes
 │   └── app.js          clock, weather, calendar views, touch actions
-├── data/               events & chores added on the screen (created automatically)
+├── data/               everything added on the screen (created automatically)
 └── pi/                 Raspberry Pi setup scripts
 ```
 
@@ -32,9 +32,12 @@ Open http://localhost:8080.
 
 1. In Google Calendar on a computer, open **Settings**, pick your calendar on the left.
 2. Scroll to **Integrate calendar** and copy **Secret address in iCal format**.
-3. Paste it into `config.json` under `calendars` → `url`.
-4. Set `member` to whose calendar it is. That decides its colour.
+3. On the dashboard tap **Calendars**, enter your name, choose your colour,
+   paste the link and tap **Add calendar**. It's easiest from a PC or phone
+   browser, where you can paste.
 
+Calendars added this way are saved in `data/calendars.json`, which Git ignores. You can also
+list calendars in `config.json` under `calendars`; those can only be removed in that file.
 Add one entry per calendar. Outlook and iCloud also give `.ics` links and work the same way.
 Keep the secret link private: the server never sends it to the page.
 
@@ -46,9 +49,10 @@ Events added on the screen are saved in `data/events.json` and stay on the scree
 | Setting | What it does |
 |---|---|
 | `title` | Browser tab name |
-| `weather` | Place name and latitude/longitude for the forecast (Open-Meteo, no key needed) |
-| `members` | Names and colours used for events and chores |
+| `weather` | The starting area for the forecast (Open-Meteo, no key needed). After you use **Edit areas** on the dashboard, the list in `data/weather.json` is used instead |
+| `members` | Names and colours for calendars listed in this file. **Who** on the event and chore forms lists the people who added a calendar on the dashboard |
 | `calendars` | iCal links, each tied to a member |
+| `design` | `"chinese"` (default): red and gold wall calendar with lunar dates, solar terms and 宜/忌. Tap the red panel, or a day and then **Almanac**, for the full 黄历. `"classic"`: the plain green look |
 | `night_mode` | Hours when the screen switches to the dark look |
 | `week_starts_on` | `"monday"` or `"sunday"` |
 | `time_format_24h` | `true` for 14:30, `false` for 2:30 PM |
@@ -82,7 +86,8 @@ want access from outside the house.
 
 ## 5. Customising
 
-- **Colours and fonts:** the variables at the top of `static/style.css` (`--bg`, `--ink`,
+- **Dashboard colour:** tap **Colour** on the dashboard. The choice is saved in `data/settings.json`.
+- **Colours and fonts:** the variables at the top of `static/chinese.css` (or, for the classic design, `static/style.css`) (`--bg`, `--ink`,
   `--accent`, `--font-display`, …). The night colours are in the block below them.
 - **Clock size:** `.clock { font-size: … }` in `style.css`.
 - **Layout:** `static/index.html`. The left column is `.side`, the calendar is `.main`.
@@ -129,4 +134,5 @@ Commit after each working change; `git diff` shows what you changed and
 **private**: `config.json` holds your secret calendar link.
 
 ## Backing up
-Everything added on the screen is in `data/events.json` and `data/chores.json`. Copy those two files.
+Everything added on the screen is in the `data/` folder. Copy its `.json` files.
+Keep the copy private: `calendars.json` holds your secret calendar links.

@@ -1,0 +1,106 @@
+/* Chinese wall calendar (老黄历) look: cinnabar red, gold and rice paper.
+   Used unless config.json has "design": "classic". Sits on top of style.css. */
+:root[data-design="chinese"] {
+  --bg: #F3E7CF;
+  --surface: #FCF6E8;
+  --ink: #33190F;
+  --muted: #7A5B45;
+  --line: #DFC9A3;
+  --today: #F9E3C0;
+  --accent: #B3201C;
+  --red-panel: #A81C1A;
+  --gold: #F3D28B;
+  --font-display: "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
+  --font-body: "Atkinson Hyperlegible", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --radius-lg: 6px;
+  --radius-sm: 3px;
+}
+:root[data-design="chinese"][data-theme="night"] {
+  --bg: #170B09;
+  --surface: #22110E;
+  --ink: #EBD9BD;
+  --muted: #AD917A;
+  --line: #43261F;
+  --today: #3A1A15;
+  --accent: #E9B95C;
+  --red-panel: #4F1110;
+  --gold: #E0B768;
+}
+
+[data-design="chinese"] h1, [data-design="chinese"] h2, [data-design="chinese"] h3 { font-weight: 700; }
+
+/* The red page: clock, lunar date and almanac, inside a double gold frame */
+[data-design="chinese"] .side { gap: 1.1em; }
+[data-design="chinese"] .now {
+  background: var(--red-panel);
+  color: var(--gold);
+  border-radius: var(--radius-lg);
+  padding: 1.3em 1.4em 1.2em;
+  outline: 1px solid var(--gold);
+  outline-offset: -.5em;
+  text-align: center;
+}
+[data-design="chinese"] .clock { font-size: clamp(56px, 6vw, 118px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+[data-design="chinese"] .today { margin-top: .2em; font-size: 1.35em; font-weight: 700; }
+[data-design="chinese"] .today small { color: inherit; font-size: .7em; }
+.lunar-day { font-family: var(--font-display); margin-top: .7em; padding-top: .7em; border-top: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
+.lunar-day b { font-size: 1.9em; line-height: 1.2; }
+.lunar-day div { font-size: .95em; }
+.lunar-day .fest { font-weight: 700; font-size: 1.15em; }
+.almanac { display: grid; gap: .4em; margin-top: .8em; text-align: left; font-size: .95em; }
+.almanac p { display: flex; align-items: center; gap: .6em; margin: 0; }
+.almanac b { flex: none; display: grid; place-items: center; width: 1.75em; height: 1.75em; border-radius: 50%; font-family: var(--font-display); background: var(--gold); color: var(--red-panel); }
+.almanac p + p b { background: none; color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); }
+
+[data-design="chinese"] .weather, [data-design="chinese"] .chores { border-top: 0; padding-top: 0; }
+[data-design="chinese"] .side .row { border-bottom: 2px solid var(--accent); padding-bottom: .4em; }
+
+/* Title and sheet */
+.toolbar h1 small { font-size: .6em; font-weight: 700; color: var(--accent); margin-left: .5em; white-space: nowrap; }
+[data-design="chinese"] .week, [data-design="chinese"] .month { border: 1px solid var(--accent); border-top: .55em solid var(--red-panel); }
+[data-design="chinese"] .seg button.on { background: var(--accent); color: var(--surface); }
+
+/* Dates: weekends in red, as on a printed calendar */
+[data-design="chinese"] .whead .dd { font-weight: 700; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .3em; }
+.whead .dn b { font-family: var(--font-display); color: var(--ink); margin-right: .35em; }
+.lunar { font-family: var(--font-display); font-size: .8em; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.whead .lunar { font-size: .5em; }
+.lunar.special { color: var(--accent); font-weight: 700; }
+[data-design="chinese"] .weekend .dd, [data-design="chinese"] .weekend .num, [data-design="chinese"] .weekend .dn b { color: var(--accent); }
+[data-design="chinese"] .is-today { box-shadow: inset 0 0 0 2px var(--accent); }
+[data-design="chinese"] .mcell .num { font-family: var(--font-display); font-size: 1.05em; }
+[data-design="chinese"] .mcell.is-today .num { color: var(--surface); }
+.mtop { display: flex; justify-content: space-between; align-items: baseline; gap: .3em; }
+.mtop .lunar { overflow: hidden; text-overflow: ellipsis; }
+
+/* Short screens or many weather areas: scroll the left column instead of squashing the chores */
+[data-design="chinese"] .side { overflow-y: auto; scrollbar-width: none; }
+[data-design="chinese"] .side > * { flex-shrink: 0; }
+[data-design="chinese"] .chores { flex: 1 0 11em; }
+
+/* Full almanac (黄历) */
+#almanac { cursor: pointer; }
+.almanac-foot { display: flex; justify-content: space-between; align-items: center; gap: .6em; margin-top: .6em; text-align: left; font-size: .9em; }
+.almanac-foot .ghost { border-color: var(--gold); white-space: nowrap; }
+.almanac-foot .ghost:hover { background: var(--gold); color: var(--red-panel); }
+.sheet.wide { width: min(1080px, 94vw); }
+.sheet.wide > .row { position: sticky; top: -1.4em; z-index: 1; margin: -1.4em -1.4em 1em; padding: 1em 1.4em .6em; background: var(--surface); flex-wrap: wrap; }
+.al-top { background: var(--red-panel); color: var(--gold); text-align: center; padding: 1em; border-radius: var(--radius-lg); font-family: var(--font-display); outline: 1px solid var(--gold); outline-offset: -.4em; }
+.al-top b { font-size: 2.2em; line-height: 1.3; }
+.al-top .fest { font-weight: 700; font-size: 1.2em; }
+.al-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; margin-top: 1em; }
+.al-card { word-break: keep-all; overflow-wrap: anywhere; border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--radius-sm); padding: .7em .9em .8em; min-width: 0; }
+.al-card.full { grid-column: 1 / -1; }
+.al-card h3 { color: var(--accent); margin-bottom: .35em; font-size: 1.1em; }
+.al-card h3 small { color: var(--muted); font: .75em var(--font-body); }
+.al-card dl { display: grid; grid-template-columns: auto 1fr; gap: .25em .9em; margin: 0; }
+.al-card dt { color: var(--muted); }
+.al-card dd { margin: 0; }
+.al-hours { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.4em; }
+.al-hours li { display: flex; gap: .7em; padding: .6em .4em; border-bottom: 1px solid var(--line); font-size: .92em; }
+.al-hours li.current { background: var(--today); }
+.al-hours p { margin: .15em 0 0; color: var(--muted); }
+.al-hours em { font-style: normal; font-weight: 700; color: var(--accent); }
+.luck { flex: none; display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); }
+.luck.good { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+@media (max-width: 700px) { .al-grid, .al-hours { grid-template-columns: 1fr; } }

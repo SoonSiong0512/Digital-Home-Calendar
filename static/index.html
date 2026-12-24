@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-design="chinese">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Home Calendar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/chinese.css">
 </head>
 <body>
   <div class="app">
@@ -15,15 +16,20 @@
       <section class="now">
         <div class="clock" id="clock">--:--</div>
         <div class="today" id="today"></div>
+        <div id="almanac" lang="zh-Hans"></div>
       </section>
 
-      <section class="weather" id="weather" aria-live="polite">
-        <p class="muted">Loading weather…</p>
+      <section class="weather">
+        <header class="row">
+          <h2><span class="zh" lang="zh-Hans">天气</span> Weather</h2>
+          <button class="ghost" id="editWeatherBtn">Edit areas</button>
+        </header>
+        <div id="weather" aria-live="polite"><p class="muted">Loading weather…</p></div>
       </section>
 
       <section class="chores">
         <header class="row">
-          <h2>Chores</h2>
+          <h2><span class="zh" lang="zh-Hans">家务</span> Chores</h2>
           <button class="ghost" id="addChoreBtn">Add chore</button>
         </header>
         <ul id="choreList" class="chore-list"></ul>
@@ -41,11 +47,20 @@
             <button role="tab" data-view="week" class="on">Week</button>
             <button role="tab" data-view="month">Month</button>
           </div>
+          <button class="ghost" id="calendarsBtn">Calendars</button>
+          <button class="ghost" id="colorBtn">Colour</button>
           <button class="icon" id="themeBtn" aria-label="Switch day or night look"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
         </div>
       </header>
       <div id="legend" class="legend"></div>
       <div id="calendar" class="calendar"></div>
+      <section class="board">
+        <header class="row">
+          <h2><span class="zh" lang="zh-Hans">留言板</span> Messages</h2>
+          <button class="ghost" id="addMessageBtn">Add message</button>
+        </header>
+        <ul id="messageList" class="notes" aria-live="polite"></ul>
+      </section>
       <p id="status" class="status"></p>
     </main>
   </div>
@@ -54,6 +69,7 @@
   <dialog id="daySheet" class="sheet">
     <header class="row">
       <h2 id="dayTitle"></h2>
+      <button class="ghost zh" id="dayAlmanacBtn"><span lang="zh-Hans">黄历</span> Almanac</button>
       <button class="icon" data-close aria-label="Close">×</button>
     </header>
     <ul id="dayEvents" class="day-events"></ul>
@@ -89,6 +105,87 @@
     </form>
   </dialog>
 
+  <!-- Message sheet -->
+  <dialog id="messageSheet" class="sheet small">
+    <header class="row">
+      <h2>Add a message</h2>
+      <button class="icon" data-close aria-label="Close">×</button>
+    </header>
+    <form id="messageForm" class="form" autocomplete="off">
+      <label>Message<textarea name="text" required maxlength="300" rows="4" placeholder="Dinner is in the fridge"></textarea></label>
+      <label>From<input name="from" maxlength="80" list="people" placeholder="Your name (optional)"></label>
+      <datalist id="people"></datalist>
+      <p class="form-msg" role="status"></p>
+      <div class="actions"><button type="submit" class="primary">Add message</button></div>
+    </form>
+  </dialog>
+
+  <!-- Calendars sheet: connect or remove an iCal calendar -->
+  <dialog id="calendarsSheet" class="sheet">
+    <header class="row">
+      <h2>Calendars</h2>
+      <button class="icon" data-close aria-label="Close">×</button>
+    </header>
+    <ul id="calendarList" class="manage-list"></ul>
+    <form id="calendarForm" class="form" autocomplete="off">
+      <h3>Add a calendar</h3>
+      <label>Name<input name="name" required maxlength="80" placeholder="Your name"></label>
+      <fieldset class="colors">
+        <legend>Your colour</legend>
+        <div id="colorChoices" class="swatches"></div>
+      </fieldset>
+      <label>iCal link<input name="url" required inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://…/basic.ics"></label>
+      <p class="hint">In Google Calendar on a computer: Settings, pick your calendar, Integrate calendar,
+        then copy <b>Secret address in iCal format</b>. Outlook and iCloud .ics links work too.</p>
+      <p class="form-msg" role="status"></p>
+      <div class="actions"><button type="submit" class="primary">Add calendar</button></div>
+    </form>
+  </dialog>
+
+  <!-- Full Chinese almanac for one day -->
+  <dialog id="almanacSheet" class="sheet wide">
+    <header class="row">
+      <h2 id="almanacTitle"></h2>
+      <div class="controls">
+        <button class="icon" id="almanacPrev" aria-label="Previous day">‹</button>
+        <button class="ghost" id="almanacToday">Today</button>
+        <button class="icon" id="almanacNext" aria-label="Next day">›</button>
+        <button class="icon" data-close aria-label="Close">×</button>
+      </div>
+    </header>
+    <div id="almanacBody" lang="zh-Hans"></div>
+  </dialog>
+
+  <!-- Dashboard colour sheet -->
+  <dialog id="colorSheet" class="sheet small">
+    <header class="row">
+      <h2>Dashboard colour</h2>
+      <button class="icon" data-close aria-label="Close">×</button>
+    </header>
+    <form id="colorForm" class="form" method="dialog">
+      <div id="themeChoices" class="swatches"></div>
+      <p class="hint">Changes every screen. People's calendar colours stay the same.</p>
+      <p class="form-msg" role="status"></p>
+    </form>
+  </dialog>
+
+  <!-- Weather sheet: add or remove areas -->
+  <dialog id="weatherSheet" class="sheet small">
+    <header class="row">
+      <h2>Weather areas</h2>
+      <button class="icon" data-close aria-label="Close">×</button>
+    </header>
+    <ul id="areaList" class="manage-list"></ul>
+    <form id="areaForm" class="form" autocomplete="off">
+      <label>Find a town or city<input name="q" required minlength="2" maxlength="80" placeholder="George Town"></label>
+      <div class="actions"><button type="submit" class="primary">Search</button></div>
+      <p class="form-msg" role="status"></p>
+      <ul id="areaResults" class="results"></ul>
+    </form>
+  </dialog>
+
+  <script src="/static/vendor/lunar.js"></script>
+  <script src="/static/pixel-icons.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

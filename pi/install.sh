@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 DIR=$(pwd)
 sudo apt update
-sudo apt install -y python3-venv fonts-noto-color-emoji unclutter wlr-randr
+sudo apt install -y python3-venv fonts-noto-color-emoji fonts-noto-cjk unclutter wlr-randr
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 chmod +x pi/*.sh
