@@ -1,0 +1,7 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "files.exclude": { "**/__pycache__": true, ".venv": true },
+  "editor.tabSize": 2,
+  "[python]": { "editor.tabSize": 4 },
+  "files.autoSave": "onFocusChange"
+}

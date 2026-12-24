@@ -1,0 +1,36 @@
+{
+  "title": "Our Home",
+  "timezone": "Asia/Kuala_Lumpur",
+  "port": 8080,
+  "refresh_minutes": 10,
+
+  "weather": {
+    "place": "Kuala Lumpur",
+    "latitude": 3.139,
+    "longitude": 101.687
+  },
+
+  "members": [
+    { "name": "Family", "color": "#2F6F5E" },
+    { "name": "Dad",    "color": "#2C5DA8" },
+    { "name": "Mum",    "color": "#B4446C" },
+    { "name": "Kids",   "color": "#C98A12" }
+  ],
+
+  "calendars": [
+    {
+      "name": "Family Google Calendar",
+      "member": "Family",
+      "url": ""
+    },
+    {
+      "name": "Malaysia holidays",
+      "member": "Family",
+      "url": "https://calendar.google.com/calendar/ical/en.malaysia%23holiday%40group.v.calendar.google.com/public/basic.ics"
+    }
+  ],
+
+  "night_mode": { "from": "20:00", "until": "06:30" },
+  "week_starts_on": "monday",
+  "time_format_24h": false
+}

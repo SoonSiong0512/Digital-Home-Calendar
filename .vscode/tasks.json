@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Restart calendar server",
+      "detail": "Needed after editing app.py. Page edits and config.json reload by themselves.",
+      "type": "shell",
+      "command": "sudo systemctl restart home-calendar && sleep 2 && systemctl is-active home-calendar",
+      "problemMatcher": []
+    },
+    {
+      "label": "Show server log",
+      "detail": "Last 50 lines, then keeps following. Close the terminal to stop.",
+      "type": "shell",
+      "command": "journalctl -u home-calendar -n 50 -f",
+      "problemMatcher": []
+    },
+    {
+      "label": "Install Python packages",
+      "detail": "Run after adding a package to requirements.txt",
+      "type": "shell",
+      "command": ".venv/bin/pip install -r requirements.txt",
+      "problemMatcher": []
+    },
+    {
+      "label": "Screen off",
+      "type": "shell",
+      "command": "bash pi/screen.sh off",
+      "problemMatcher": []
+    },
+    {
+      "label": "Screen on",
+      "type": "shell",
+      "command": "bash pi/screen.sh on",
+      "problemMatcher": []
+    },
+    {
+      "label": "Back up events and chores",
+      "detail": "Copies data/ to backups/<date>/",
+      "type": "shell",
+      "command": "mkdir -p backups/$(date +%F) && cp data/*.json backups/$(date +%F)/ && ls backups/$(date +%F)",
+      "problemMatcher": []
+    }
+  ]
+}

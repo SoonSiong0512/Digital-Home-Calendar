@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Home Calendar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <section class="now">
+        <div class="clock" id="clock">--:--</div>
+        <div class="today" id="today"></div>
+      </section>
+
+      <section class="weather" id="weather" aria-live="polite">
+        <p class="muted">Loading weather…</p>
+      </section>
+
+      <section class="chores">
+        <header class="row">
+          <h2>Chores</h2>
+          <button class="ghost" id="addChoreBtn">Add chore</button>
+        </header>
+        <ul id="choreList" class="chore-list"></ul>
+      </section>
+    </aside>
+
+    <main class="main">
+      <header class="toolbar">
+        <h1 id="rangeTitle"></h1>
+        <div class="controls">
+          <button class="icon" id="prevBtn" aria-label="Previous">‹</button>
+          <button class="ghost" id="todayBtn">Today</button>
+          <button class="icon" id="nextBtn" aria-label="Next">›</button>
+          <div class="seg" role="tablist">
+            <button role="tab" data-view="week" class="on">Week</button>
+            <button role="tab" data-view="month">Month</button>
+          </div>
+          <button class="icon" id="themeBtn" aria-label="Switch day or night look"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        </div>
+      </header>
+      <div id="legend" class="legend"></div>
+      <div id="calendar" class="calendar"></div>
+      <p id="status" class="status"></p>
+    </main>
+  </div>
+
+  <!-- Day sheet: see a day's events and add one -->
+  <dialog id="daySheet" class="sheet">
+    <header class="row">
+      <h2 id="dayTitle"></h2>
+      <button class="icon" data-close aria-label="Close">×</button>
+    </header>
+    <ul id="dayEvents" class="day-events"></ul>
+    <form id="eventForm" class="form" method="dialog">
+      <h3>Add an event</h3>
+      <label>What<input name="title" required maxlength="120" placeholder="Swimming class"></label>
+      <div class="two">
+        <label>Who<select name="member" id="eventMember"></select></label>
+        <label class="check"><input type="checkbox" name="all_day"> All day</label>
+      </div>
+      <div class="two times">
+        <label>Starts<input type="time" name="start_time" value="09:00"></label>
+        <label>Ends<input type="time" name="end_time" value="10:00"></label>
+      </div>
+      <label>Where<input name="location" maxlength="120" placeholder="Optional"></label>
+      <div class="actions">
+        <button type="submit" class="primary">Add event</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Chore sheet -->
+  <dialog id="choreSheet" class="sheet small">
+    <header class="row">
+      <h2>Add a chore</h2>
+      <button class="icon" data-close aria-label="Close">×</button>
+    </header>
+    <form id="choreForm" class="form" method="dialog">
+      <label>Chore<input name="title" required maxlength="80" placeholder="Water the plants"></label>
+      <label>Who<select name="member" id="choreMember"></select></label>
+      <label class="check"><input type="checkbox" name="daily" checked> Repeat every day</label>
+      <div class="actions"><button type="submit" class="primary">Add chore</button></div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

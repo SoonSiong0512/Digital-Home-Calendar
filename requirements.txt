@@ -1,0 +1,4 @@
+flask>=3.0
+icalendar>=5.0
+recurring-ical-events>=2.1
+requests>=2.31
